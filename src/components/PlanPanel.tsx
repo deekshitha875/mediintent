@@ -337,7 +337,7 @@ export default function PlanPanel() {
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-slate-800">
-            {isDryRun ? 'Plan Preview' : isRunning ? 'Executing…' : 'Complete'}
+            {isDryRun ? '📋 Plan Preview — Review & Approve' : isRunning ? '⚡ Executing…' : '✅ Complete'}
           </p>
           {plan && (
             <p className="text-xs text-slate-400 mt-0.5 truncate max-w-[220px]" title={plan.intent}>
@@ -358,6 +358,20 @@ export default function PlanPanel() {
           )}
         </div>
       </div>
+
+      {/* Approve & Run — prominent at top of body, only in dry-run */}
+      {isDryRun && !clarification && steps.length > 0 && (
+        <div className="px-4 pt-3 pb-2 bg-blue-50 border-b border-blue-100">
+          <button
+            onClick={handleApprove}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition-colors shadow-sm"
+          >
+            <PlayCircle className="w-4 h-4" />
+            Approve & Run — Execute this plan
+          </button>
+          <p className="text-xs text-blue-500 text-center mt-1.5">Review steps below, then click to execute</p>
+        </div>
+      )}
 
       {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2">
@@ -384,18 +398,12 @@ export default function PlanPanel() {
         )}
       </div>
 
-      {/* Footer — only in dry-run */}
+      {/* Footer — Cancel only in dry-run (Approve is at top) */}
       {isDryRun && !clarification && steps.length > 0 && (
-        <div className="border-t border-slate-100 px-4 py-3 flex gap-2">
-          <button
-            onClick={handleApprove}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition-colors"
-          >
-            <PlayCircle className="w-4 h-4" />Approve & Run
-          </button>
+        <div className="border-t border-slate-100 px-4 py-2 flex gap-2">
           <button
             onClick={reset}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors"
+            className="w-full px-4 py-2 rounded-xl border border-slate-200 text-slate-500 text-sm font-semibold hover:bg-slate-50 transition-colors"
           >
             Cancel
           </button>

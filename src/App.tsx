@@ -71,10 +71,6 @@ export default function App() {
       </div>
       {DEV_MODE && <DevPanel />}
       <AiCursor />
-      {/* Fix 13: visible security note for hackathon judges */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 text-center py-1 text-xs text-slate-400 bg-white/80 backdrop-blur-sm border-t border-slate-100 pointer-events-none">
-        Demo app — synthetic data only · API key is client-side for demo purposes · <span className="font-medium">Not for production use</span>
-      </div>
       <ToastContainer />
     </div>
   );
