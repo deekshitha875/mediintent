@@ -1,7 +1,7 @@
 /**
  * Animated AI Cursor — Differentiator 1
  * A glowing dot that moves to whichever row the executor is currently acting on.
- * Uses a MutationObserver + getBoundingClientRect to follow the highlighted row.
+ * Auto-scrolls the highlighted row into view so the cursor is always visible.
  */
 import { useEffect, useRef, useState } from 'react';
 import { usePlanStore } from '../store/usePlanStore';
@@ -9,33 +9,45 @@ import { usePlanStore } from '../store/usePlanStore';
 export default function AiCursor() {
   const { highlightedPatientId, phase } = usePlanStore();
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const rafRef   = useRef<number | null>(null);
+  const lastRowRef = useRef<Element | null>(null);
 
   useEffect(() => {
     if (!highlightedPatientId || (phase !== 'running' && phase !== 'clarifying')) {
       setPos(null);
+      lastRowRef.current = null;
       return;
     }
 
-    function findRow() {
-      // The highlighted row has ring-blue-400 class
+    function findAndTrackRow() {
       const rows = document.querySelectorAll('tr');
       for (const row of rows) {
         if (row.classList.contains('ring-2')) {
           const rect = row.getBoundingClientRect();
           if (rect.width > 0) {
+            // Update cursor position
             setPos({ x: rect.left + 12, y: rect.top + rect.height / 2 });
+
+            // Auto-scroll: only scroll if this is a new row
+            if (lastRowRef.current !== row) {
+              lastRowRef.current = row;
+              row.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',   // centres the row vertically in the viewport
+                inline: 'nearest',
+              });
+            }
             return;
           }
         }
       }
     }
 
-    // Poll for the row position (it may animate in)
+    // Poll a few frames until the row appears (animation delay)
     let attempts = 0;
     function poll() {
-      findRow();
-      if (++attempts < 10) rafRef.current = requestAnimationFrame(poll);
+      findAndTrackRow();
+      if (++attempts < 12) rafRef.current = requestAnimationFrame(poll);
     }
     rafRef.current = requestAnimationFrame(poll);
 
@@ -55,14 +67,14 @@ export default function AiCursor() {
         transition: 'left 0.4s cubic-bezier(0.4,0,0.2,1), top 0.4s cubic-bezier(0.4,0,0.2,1)',
       }}
     >
-      {/* Outer ring */}
+      {/* Outer pulsing ring */}
       <div style={{
         width: 16, height: 16, borderRadius: '50%',
         background: 'rgba(37,99,235,0.15)',
         border: '2px solid rgba(37,99,235,0.6)',
         animation: 'ai-cursor-ping 1s ease infinite',
       }} />
-      {/* Inner dot */}
+      {/* Inner solid dot */}
       <div style={{
         position: 'absolute', top: 4, left: 4,
         width: 8, height: 8, borderRadius: '50%',
