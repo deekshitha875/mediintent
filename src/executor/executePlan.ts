@@ -39,6 +39,12 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
   const startMs = Date.now();
   let stepsRun = 0, stepsBlocked = 0, stepsFailed = 0, patientsScheduled = 0;
 
+  // Scroll to top of main content area when execution starts
+  // so the AI cursor is always visible from the beginning
+  const mainEl = document.querySelector('main');
+  if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+  document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
+
   // Track which patient IDs we intend to book so we can verify at the end
   const intendedPatientIds = new Set<string>();
 
