@@ -292,6 +292,13 @@ export default function PlanPanel() {
   const approveRef = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
 
+  // Fix 1: reset the guard whenever a new dry-run starts
+  useEffect(() => {
+    if (phase === 'dry-run') {
+      approveRef.current = false;
+    }
+  }, [phase]);
+
   if (phase === 'idle') return null;
   if (phase === 'planning') return <PlanningShimmer />;
 
@@ -303,7 +310,7 @@ export default function PlanPanel() {
     if (approveRef.current || !plan) return;
     approveRef.current = true;
     try { await executePlan(plan); }
-    finally { approveRef.current = false; }
+    finally { approveRef.current = false; }  // always reset so next run works
   }
 
   function handleUndoAll() {

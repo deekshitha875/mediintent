@@ -19,8 +19,16 @@ function waitForClarification(
   return new Promise(resolve => {
     usePlanStore.getState().setClarification({
       stepId, question, yesLabel, noLabel,
-      onYes: () => { usePlanStore.getState().setClarification(null); resolve(true); },
-      onNo:  () => { usePlanStore.getState().setClarification(null); resolve(false); },
+      onYes: () => {
+        usePlanStore.getState().setClarification(null);  // clear immediately
+        usePlanStore.getState().setPhase('running');     // restore phase immediately
+        resolve(true);
+      },
+      onNo: () => {
+        usePlanStore.getState().setClarification(null);  // clear immediately
+        usePlanStore.getState().setPhase('running');     // restore phase immediately
+        resolve(false);
+      },
     });
     usePlanStore.getState().setPhase('clarifying');
   });
@@ -47,6 +55,7 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
 
   // Track which patient IDs we intend to book so we can verify at the end
   const intendedPatientIds = new Set<string>();
+  const bookedDoctorIds = new Set<string>(); // track actual doctors who got bookings
 
   let plan = { ...inputPlan, steps: [...inputPlan.steps] };
   setPlan(plan);
@@ -61,7 +70,23 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
 
     // ── Expand template steps ────────────────────────────────
     if (step.params._expand) {
-      const expanded = expandPlanSteps([step]);
+      let expanded;
+      // Fix 3: for sendNotification, use bookedDoctorIds (captured during execution)
+      // so BOTH Dr. Rao and Dr. Mehta get notified, not just the reassigned doctor
+      if (step.action === 'sendNotification' && step.params._expand === 'involvedDoctors' && bookedDoctorIds.size > 0) {
+        expanded = [...bookedDoctorIds].map(doctorId => {
+          const doc = useStore.getState().doctors.find(d => d.id === doctorId);
+          return {
+            ...step,
+            id: `SG-notif-${doctorId}`,
+            params: { doctorId, message: step.params.message as string },
+            reason: `Notify ${doc?.fullName ?? doctorId} about scheduled follow-ups`,
+            status: 'pending' as const,
+          };
+        });
+      } else {
+        expanded = expandPlanSteps([step]);
+      }
       // Track intended patients from bookAppointment expansion
       expanded.forEach(s => {
         if (s.action === 'bookAppointment' && s.params.patientId)
@@ -112,6 +137,10 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
           updateStep(step.id, { status: 'success', verified: retry.verified, verifiedMsg: retry.verifiedMsg });
           stepsRun++;
           patientsScheduled++;
+          // Fix 3: track doctor for notification
+          if (step.params.doctorId && typeof step.params.doctorId === 'string') {
+            bookedDoctorIds.add(step.params.doctorId);
+          }
           setHighlight(null);
           continue;
         }
@@ -137,7 +166,7 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
         const question = `${doctorName} has no free slots. Move ${remainingBookings.length} remaining patient${remainingBookings.length > 1 ? 's' : ''} to ${altName}?`;
         setPhase('clarifying');
         const yes = await waitForClarification(step.id, question, `Yes, move to ${altName}`, 'No, skip them');
-        setPhase('running');
+        // phase already restored to 'running' inside waitForClarification callbacks
 
         if (yes && altId) {
           const patientIds = remainingBookings.map(s => s.params.patientId as string).filter(Boolean);
@@ -191,7 +220,13 @@ export async function executePlan(inputPlan: Plan): Promise<void> {
       output: result.output,
     });
     stepsRun++;
-    if (step.action === 'bookAppointment') patientsScheduled++;
+    if (step.action === 'bookAppointment') {
+      patientsScheduled++;
+      // Fix 3: track which doctors actually received bookings
+      if (step.params.doctorId && typeof step.params.doctorId === 'string') {
+        bookedDoctorIds.add(step.params.doctorId);
+      }
+    }
     setHighlight(null);
   }
 
